@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - StudyTrackr</title>
+    
+    <!-- Fontes e Ícones -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Bibliotecas JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    
+    <style>
+        /* --- Variáveis Globais e Estilos --- */
+        :root {
+            --bg-color: #F8FAFC;
+            --card-bg-color: #FFFFFF;
+            --text-color: #475569;
+            --title-color: #1E293B;
+            --primary-blue: #3B82F6;
+            --primary-red: #EF4444;
+            --border-color: #E2E8F0;
+            --font-family: 'Inter', sans-serif;
+        }
+        .dark-mode {
+            --bg-color: #111827;
+            --card-bg-color: #1F2937;
+            --text-color: #9CA3AF;
+            --title-color: #F9FAFB;
+            --primary-blue: #60A5FA;
+            --border-color: #374151;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            height: 100%;
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .hidden { display: none !important; }
+        .card { background-color: var(--card-bg-color); border-radius: 12px; padding: 24px; border: 1px solid var(--border-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: background-color 0.3s, border-color 0.3s; }
+        .btn-primary, .btn-danger, .btn-secondary { padding: 12px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; color: white; transition: opacity 0.2s; }
+        .btn-primary { background-color: var(--primary-blue); }
+        .btn-danger { background-color: var(--primary-red); }
+        .btn-primary:hover, .btn-danger:hover { opacity: 0.9; }
+
+        /* --- Layout --- */
+        .app-container { height: 100vh; }
+        .app-screen { height: 100%; overflow-y: auto; display: none; padding-bottom: 50px; }
+        .app-screen.active { display: block; }
+
+        /* --- Tela 1: Dashboard Geral --- */
+        .selection-container { width: 100%; max-width: 900px; margin: 0 auto; padding: 20px; }
+        .selection-header h1 { font-size: 2.5rem; font-weight: 800; color: var(--title-color); }
+        .selection-header p { font-size: 1.1rem; margin-bottom: 30px; }
+        .global-summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .selection-prompt { font-weight: 600; color: var(--title-color); margin-bottom: 20px; font-size: 1.1rem; }
+        .subject-cards-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
+        .subject-card { text-align: center; background: var(--card-bg-color); border-radius: 12px; padding: 30px 20px; border: 1px solid var(--border-color); cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .subject-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.07); }
+        .subject-card i { font-size: 2.5rem; color: var(--primary-blue); margin-bottom: 15px; }
+        .subject-card span { display: block; font-weight: 600; font-size: 1.1rem; color: var(--title-color); }
+
+        /* Calendário */
+        #calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+        .day-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 45px; border-radius: 8px; background-color: #f1f5f9; cursor: pointer; transition: background-color 0.2s; position: relative; }
+        .day-cell.empty { background-color: transparent; cursor: default; }
+        .day-cell .day-number { font-size: 1rem; font-weight: 700; color: var(--title-color); }
+        .day-cell.today { border: 2px solid var(--primary-blue); }
+        .day-cell.active { background-color: #dbeafe; font-weight: bold; }
+        .day-cell .day-hours { position: absolute; top: 2px; right: 5px; font-size: 0.7rem; font-weight: 700; color: var(--primary-blue); }
+        .dark-mode .day-cell { background-color: #374151; }
+        .dark-mode .day-cell.active { background-color: #1d4ed8; }
+        .dark-mode .day-cell.empty { background-color: transparent; }
+        
+        /* --- Tela 2: Dashboard da Matéria --- */
+        .main-content { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .main-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 20px; }
+        .back-btn { background: none; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; color: var(--title-color); }
+        .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .card p { font-weight: 500; margin-bottom: 10px; }
+        .card h2 { font-size: 2rem; color: var(--primary-blue); font-weight: 700; }
+        .set-goal-icon { background: none; border: none; color: var(--text-color); cursor: pointer; padding: 5px; font-size: 0.9rem; }
+        .chart-container { position: relative; width: 100%; max-height: 250px; margin: 0 auto; }
+        
+        /* --- NOVO: Gerenciador de Tópicos --- */
+        .topic-manager h3, .overall-progress-card h3 { text-align: left; margin-bottom: 1rem; color: var(--title-color); }
+        .topic-list { list-style: none; margin-bottom: 20px; }
+        .topic-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; background-color: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; }
+        .topic-info { font-weight: 600; color: var(--title-color); }
+        .topic-info span { font-size: 0.8rem; color: var(--text-color); display: block; }
+        .add-topic-form { display: flex; gap: 10px; }
+        #new-topic-input { flex-grow: 1; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; background-color: var(--bg-color); color: var(--title-color); font-size: 1rem; }
+        
+        /* --- Modais --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 200; backdrop-filter: blur(5px); }
+        .modal-content { background: var(--card-bg-color); padding: 30px; border-radius: 12px; width: 90%; max-width: 450px; position: relative; }
+        .modal-content h2 { margin-bottom: 20px; color: var(--title-color); }
+        .close-btn { position: absolute; top: 10px; right: 15px; background: none; border: none; font-size: 2rem; color: #94A3B8; cursor: pointer; }
+        
+        /* Modal de Registro */
+        #study-form label { display: block; margin-bottom: 8px; font-weight: 600; }
+        #study-form input, #study-form select { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; background-color: var(--bg-color); color: var(--title-color); }
+        .form-actions { display: flex; gap: 10px; }
+        
+        /* NOVO: Modal de Detalhes do Dia */
+        #day-log-list { max-height: 40vh; overflow-y: auto; margin-bottom: 20px; }
+        .log-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 5px; border-bottom: 1px solid var(--border-color); }
+        .log-item:last-child { border-bottom: none; }
+        .log-details { font-size: 0.9rem; }
+        .log-details strong { color: var(--title-color); }
+        .log-actions button { background: none; border: none; cursor: pointer; font-size: 1.1rem; margin-left: 10px; color: var(--text-color); }
+        .log-actions button:hover { color: var(--primary-blue); }
+        .log-actions .delete-btn:hover { color: var(--primary-red); }
+        .empty-state { color: #94A3B8; text-align: center; padding: 40px 20px; }
+    </style>
+</head>
+<body class="dark-mode"> <!-- Classe dark-mode ativada por padrão -->
+
+    <div class="app-container">
+        <!-- TELA 1: DASHBOARD GERAL -->
+        <div id="subject-selection-screen" class="app-screen active">
+            <div class="selection-container">
+                <header class="selection-header">
+                    <h1>StudyTrackr</h1>
+                    <p>Seu painel de controle mensal de estudos.</p>
+                </header>
+                
+                <section class="global-summary-cards">
+                    <div class="card">
+                        <div class="goal-header"><p>Meta Mensal Global</p><button id="set-global-goal-btn" class="set-goal-icon"><i class="fa-solid fa-pencil"></i></button></div>
+                        <div class="chart-container"><canvas id="global-goal-chart"></canvas></div>
+                    </div>
+                    <div class="card">
+                         <p id="calendar-title">Diário de Bordo</p>
+                         <div id="calendar-grid"></div>
+                    </div>
+                </section>
+                
+                <section class="overall-progress-card card">
+                    <h3>Horas por Matéria (Total)</h3>
+                    <div class="chart-container"><canvas id="subjects-breakdown-chart"></canvas></div>
+                </section>
+
+                <h3 class="selection-prompt">Selecione uma matéria para ver os detalhes:</h3>
+                <section id="subject-cards-container" class="subject-cards-container">
+                    <!-- Gerado por JS -->
+                </section>
+            </div>
+        </div>
+
+        <!-- TELA 2: DASHBOARD DA MATÉRIA -->
+        <div id="dashboard-screen" class="app-screen">
+            <main class="main-content">
+                <header class="main-header">
+                    <button id="back-to-selection-btn" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Voltar</button>
+                    <h2 id="dashboard-title"></h2>
+                </header>
+                
+                <div class="dashboard-grid">
+                    <section class="summary-cards">
+                        <div class="card">
+                            <div class="goal-header"><p>Meta Mensal (Matéria)</p><button id="set-subject-goal-btn" class="set-goal-icon"><i class="fa-solid fa-pencil"></i></button></div>
+                            <div class="chart-container"><canvas id="subject-goal-chart"></canvas></div>
+                        </div>
+                        <div class="card">
+                            <p>Total de Horas na Matéria</p><h2 id="subject-total-hours">--</h2>
+                        </div>
+                    </section>
+                    
+                    <!-- NOVO: Seção de Tópicos Revisada -->
+                    <section class="topic-manager card">
+                        <h3>Tópicos de Estudo</h3>
+                        <ul id="topic-list" class="topic-list"></ul>
+                        <form id="add-topic-form" class="add-topic-form">
+                            <input type="text" id="new-topic-input" placeholder="Adicionar novo tópico..." required>
+                            <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i></button>
+                        </form>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL DE REGISTRO (Adicionar/Editar Horas) -->
+    <div id="study-modal-overlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 id="modal-title">Registrar Estudo</h2>
+            <form id="study-form">
+                <input type="hidden" id="log-id-input">
+                <input type="hidden" id="date-input">
+                
+                <label for="subject-select">Matéria:</label>
+                <select id="subject-select" required></select>
+
+                <label for="topic-select">Tópico:</label>
+                <select id="topic-select" required></select>
+
+                <label for="hours-input">Horas Estudadas:</label>
+                <input type="number" id="hours-input" placeholder="Ex: 1.5" min="0.1" step="0.1" required>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary" style="width: 100%;">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NOVO: MODAL DE DETALHES DO DIA (com CRUD) -->
+    <div id="day-details-modal-overlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 id="day-details-title"></h2>
+            <div id="day-log-list">
+                <!-- Registros do dia são inseridos aqui -->
+            </div>
+            <button id="add-new-log-btn" class="btn-primary" style="width:100%">
+                <i class="fa-solid fa-plus"></i> Registrar Estudo no Dia
+            </button>
+        </div>
+    </div>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- CHAVES E DADOS ESTRUTURADOS ---
+        const CHAVE_LOG = "studytrackr_daily_log_v2"; // v2 para nova estrutura de dados
+        const CHAVE_METAS = "studytrackr_goals";
+        const CHAVE_TOPICOS = "studytrackr_topics";
+        
+        let activeSubject = null;
+        let chartInstances = {};
+
+        // Estrutura de dados inicial para tópicos
+        const initialTopics = {
+            matematica: { icon: 'fa-square-root-variable', topics: ["Funções", "Geometria", "Álgebra"] },
+            fisica: { icon: 'fa-atom', topics: ["Cinemática", "Dinâmica", "Termologia"] },
+            portugues: { icon: 'fa-book-open', topics: ["Gramática", "Interpretação", "Redação"] }
+        };
+
+        // --- FUNÇÕES DE INICIALIZAÇÃO E DADOS ---
+        const carregarDados = (chave) => JSON.parse(localStorage.getItem(chave)) || {};
+        const salvarDados = (chave, dados) => localStorage.setItem(chave, JSON.stringify(dados));
+
+        function inicializarApp() {
+            // Inicializa os tópicos se não existirem
+            if (!localStorage.getItem(CHAVE_TOPICOS)) {
+                salvarDados(CHAVE_TOPICOS, initialTopics);
+            }
+            mostrarSelecaoDeMateria();
+        }
+
+        // --- FUNÇÕES HELPER ---
+        const formatHours = (totalHours) => {
+            if (!totalHours || totalHours <= 0) return '0h';
+            const hours = Math.floor(totalHours);
+            const minutes = Math.round((totalHours % 1) * 60);
+            if (hours > 0 && minutes > 0) return `${hours}h ${minutes}min`;
+            if (hours > 0) return `${hours}h`;
+            return `${minutes}min`;
+        };
+        const getFormattedDate = (dateStr) => new Date(dateStr + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+
+        // --- LÓGICA DE NAVEGAÇÃO ---
+        const switchScreen = (screenId) => {
+            document.querySelectorAll('.app-screen').forEach(screen => screen.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        };
+        
+        const mostrarDashboard = (subject) => {
+            activeSubject = subject;
+            switchScreen('dashboard-screen');
+            renderDashboard();
+        };
+
+        const mostrarSelecaoDeMateria = () => {
+            activeSubject = null;
+            switchScreen('subject-selection-screen');
+            renderMainDashboard();
+        };
+
+        // --- LÓGICA DE CRUD (Create, Read, Update, Delete) PARA REGISTROS ---
+        // A fonte da verdade agora é o log diário
+        function addOrUpdateLogEntry(entry) {
+            const dailyLog = carregarDados(CHAVE_LOG);
+            if (!dailyLog[entry.date]) dailyLog[entry.date] = [];
+            
+            if (entry.id) { // Atualizar
+                const index = dailyLog[entry.date].findIndex(item => item.id == entry.id);
+                if (index > -1) dailyLog[entry.date][index] = entry;
+            } else { // Adicionar
+                entry.id = Date.now(); // ID único
+                dailyLog[entry.date].push(entry);
+            }
+            salvarDados(CHAVE_LOG, dailyLog);
+        }
+
+        function deleteLogEntry(date, logId) {
+            if (!confirm('Tem certeza que deseja excluir este registro?')) return;
+            const dailyLog = carregarDados(CHAVE_LOG);
+            if (dailyLog[date]) {
+                dailyLog[date] = dailyLog[date].filter(item => item.id != logId);
+                if (dailyLog[date].length === 0) delete dailyLog[date];
+            }
+            salvarDados(CHAVE_LOG, dailyLog);
+            // Re-renderizar a view atual
+            if (document.getElementById('day-details-modal-overlay').classList.contains('hidden')) {
+                activeSubject ? renderDashboard() : renderMainDashboard();
+            } else {
+                openDayDetailsModal(date); // Atualiza a lista no modal
+                renderMainDashboard(); // Atualiza o calendário em segundo plano
+            }
+        }
+
+        // --- LÓGICA DE CÁLCULO A PARTIR DO LOG ---
+        const getLogsForMonth = (year, month) => {
+            const dailyLog = carregarDados(CHAVE_LOG);
+            const logs = [];
+            for (const date in dailyLog) {
+                const logDate = new Date(date + 'T00:00:00');
+                if (logDate.getFullYear() === year && logDate.getMonth() === month) {
+                    logs.push(...dailyLog[date]);
+                }
+            }
+            return logs;
+        };
+
+        // --- RENDERIZAÇÃO ---
+        function renderMainDashboard() {
+            renderSubjectCards();
+            renderMonthCalendar();
+            
+            const today = new Date();
+            const monthlyLogs = getLogsForMonth(today.getFullYear(), today.getMonth());
+            
+            const goals = carregarDados(CHAVE_METAS);
+            const globalGoal = goals.global || 0;
+            const monthlyTotal = monthlyLogs.reduce((sum, log) => sum + log.hours, 0);
+            
+            const percentage = globalGoal > 0 ? Math.min((monthlyTotal / globalGoal) * 100, 100) : 0;
+            createOrUpdateChart('global-goal-chart', {
+                type: 'doughnut',
+                data: { datasets: [{ data: [monthlyTotal, Math.max(0, globalGoal - monthlyTotal)], ...chartStyles() }] },
+                options: chartOptions(`${Math.round(percentage)}%`, `${formatHours(Math.max(0, globalGoal - monthlyTotal))} restantes`)
+            });
+
+            const allTopicsData = carregarDados(CHAVE_TOPICOS);
+            const subjectNames = Object.keys(allTopicsData);
+            const allLogs = Object.values(carregarDados(CHAVE_LOG)).flat();
+            const subjectTotals = subjectNames.map(s => allLogs.filter(log => log.subject === s).reduce((sum, log) => sum + log.hours, 0));
+
+            createOrUpdateChart('subjects-breakdown-chart', {
+                type: 'pie',
+                data: { labels: subjectNames.map(s => s.charAt(0).toUpperCase() + s.slice(1)), datasets: [{ data: subjectTotals, ...chartStyles(true) }] },
+                options: pieChartWithOptions()
+            });
+        }
+        
+        function renderSubjectCards() {
+            const container = document.getElementById('subject-cards-container');
+            const allTopicsData = carregarDados(CHAVE_TOPICOS);
+            container.innerHTML = '';
+            for (const subject in allTopicsData) {
+                const card = document.createElement('div');
+                card.className = 'subject-card';
+                card.dataset.subject = subject;
+                card.innerHTML = `<i class="fa-solid ${allTopicsData[subject].icon}"></i><span>${subject.charAt(0).toUpperCase() + subject.slice(1)}</span>`;
+                card.addEventListener('click', () => mostrarDashboard(subject));
+                container.appendChild(card);
+            }
+        }
+
+        function renderDashboard() {
+            document.getElementById('dashboard-title').textContent = activeSubject.charAt(0).toUpperCase() + activeSubject.slice(1);
+            
+            const allLogs = Object.values(carregarDados(CHAVE_LOG)).flat();
+            const subjectLogs = allLogs.filter(log => log.subject === activeSubject);
+            const subjectTotalAllTime = subjectLogs.reduce((sum, log) => sum + log.hours, 0);
+            document.getElementById('subject-total-hours').textContent = formatHours(subjectTotalAllTime);
+            
+            const today = new Date();
+            const subjectLogsMonthly = getLogsForMonth(today.getFullYear(), today.getMonth()).filter(log => log.subject === activeSubject);
+            const monthlyHoursSubject = subjectLogsMonthly.reduce((sum, log) => sum + log.hours, 0);
+
+            const goals = carregarDados(CHAVE_METAS);
+            const subjectGoal = goals[activeSubject] || 0;
+            const percentage = subjectGoal > 0 ? Math.min((monthlyHoursSubject / subjectGoal) * 100, 100) : 0;
+            createOrUpdateChart('subject-goal-chart', {
+                type: 'doughnut',
+                data: { datasets: [{ data: [monthlyHoursSubject, Math.max(0, subjectGoal - monthlyHoursSubject)], ...chartStyles() }] },
+                options: chartOptions(`${Math.round(percentage)}%`, `${formatHours(Math.max(0, subjectGoal - subjectGoal))} restantes`)
+            });
+
+            renderTopicList();
+        }
+
+        function renderMonthCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth();
+            const monthName = today.toLocaleDateString('pt-BR', { month: 'long' });
+            document.getElementById('calendar-title').textContent = `Diário de Bordo - ${monthName.charAt(0).toUpperCase() + monthName.slice(1)}`;
+            
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+            const startOffset = (firstDayOfMonth === 0) ? 6 : firstDayOfMonth - 1;
+
+            for (let i = 0; i < startOffset; i++) { grid.innerHTML += `<div class="day-cell empty"></div>`; }
+            
+            const dailyLog = carregarDados(CHAVE_LOG);
+            const todayStr = today.toISOString().split('T')[0];
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month, day);
+                const dateStr = date.toISOString().split('T')[0];
+                const dailyTotalHours = (dailyLog[dateStr] || []).reduce((sum, log) => sum + log.hours, 0);
+                
+                const cell = document.createElement('div');
+                cell.className = 'day-cell';
+                if (dateStr === todayStr) cell.classList.add('today');
+                if (dailyTotalHours > 0) cell.classList.add('active');
+                
+                cell.innerHTML = `
+                    <span class="day-number">${day}</span>
+                    ${dailyTotalHours > 0 ? `<span class="day-hours">${formatHours(dailyTotalHours)}</span>` : ''}
+                `;
+                cell.addEventListener('click', () => openDayDetailsModal(dateStr));
+                grid.appendChild(cell);
+            }
+        }
+        
+        // --- NOVO: LÓGICA DO MODAL DE DETALHES DO DIA ---
+        function openDayDetailsModal(date) {
+            const modal = document.getElementById('day-details-modal-overlay');
+            modal.classList.remove('hidden');
+            document.getElementById('day-details-title').textContent = `Registros de ${getFormattedDate(date)}`;
+            
+            const logListContainer = document.getElementById('day-log-list');
+            const dailyLog = carregarDados(CHAVE_LOG);
+            const logsForDay = dailyLog[date] || [];
+
+            logListContainer.innerHTML = '';
+            if (logsForDay.length > 0) {
+                logsForDay.forEach(log => {
+                    const item = document.createElement('div');
+                    item.className = 'log-item';
+                    item.innerHTML = `
+                        <div class="log-details">
+                            <strong>${formatHours(log.hours)}</strong> em 
+                            ${log.subject.charAt(0).toUpperCase() + log.subject.slice(1)} 
+                            (${log.topic})
+                        </div>
+                        <div class="log-actions">
+                            <button class="edit-btn"><i class="fa-solid fa-pencil"></i></button>
+                            <button class="delete-btn"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    `;
+                    item.querySelector('.edit-btn').addEventListener('click', () => openStudyModal(date, log));
+                    item.querySelector('.delete-btn').addEventListener('click', () => deleteLogEntry(date, log.id));
+                    logListContainer.appendChild(item);
+                });
+            } else {
+                logListContainer.innerHTML = `<p class="empty-state">Nenhum estudo registrado para este dia.</p>`;
+            }
+            document.getElementById('add-new-log-btn').onclick = () => openStudyModal(date);
+        }
+
+        // --- LÓGICA DO MODAL DE REGISTRO ---
+        function openStudyModal(date, logToEdit = null) {
+            const modal = document.getElementById('study-modal-overlay');
+            const form = document.getElementById('study-form');
+            form.reset();
+
+            document.getElementById('date-input').value = date;
+            
+            const allTopicsData = carregarDados(CHAVE_TOPICOS);
+            const subjectSelect = document.getElementById('subject-select');
+            subjectSelect.innerHTML = '<option value="">Selecione...</option>';
+            Object.keys(allTopicsData).forEach(s => subjectSelect.innerHTML += `<option value="${s}">${s.charAt(0).toUpperCase() + s.slice(1)}</option>`);
+            
+            const topicSelect = document.getElementById('topic-select');
+            topicSelect.innerHTML = '<option value="">Selecione a matéria primeiro...</option>';
+
+            subjectSelect.onchange = () => {
+                const selectedSubject = subjectSelect.value;
+                topicSelect.innerHTML = '<option value="">Selecione...</option>';
+                if (selectedSubject) {
+                    allTopicsData[selectedSubject].topics.forEach(t => topicSelect.innerHTML += `<option value="${t}">${t}</option>`);
+                }
+            };
+            
+            if (logToEdit) {
+                document.getElementById('modal-title').textContent = "Editar Registro";
+                document.getElementById('log-id-input').value = logToEdit.id;
+                subjectSelect.value = logToEdit.subject;
+                subjectSelect.onchange(); // Popula os tópicos
+                topicSelect.value = logToEdit.topic;
+                document.getElementById('hours-input').value = logToEdit.hours;
+            } else {
+                document.getElementById('modal-title').textContent = `Registrar em ${getFormattedDate(date)}`;
+                document.getElementById('log-id-input').value = '';
+            }
+
+            // Garante que o modal de detalhes do dia seja fechado
+            document.getElementById('day-details-modal-overlay').classList.add('hidden');
+            modal.classList.remove('hidden');
+        }
+
+        // --- NOVO: LÓGICA DE GERENCIAMENTO DE TÓPICOS ---
+        function renderTopicList() {
+            const container = document.getElementById('topic-list');
+            const allTopicsData = carregarDados(CHAVE_TOPICOS);
+            const topicsForSubject = allTopicsData[activeSubject].topics;
+            const allLogs = Object.values(carregarDados(CHAVE_LOG)).flat();
+            
+            container.innerHTML = '';
+            topicsForSubject.forEach(topic => {
+                const topicTotal = allLogs
+                    .filter(log => log.subject === activeSubject && log.topic === topic)
+                    .reduce((sum, log) => sum + log.hours, 0);
+
+                const item = document.createElement('li');
+                item.className = 'topic-item';
+                item.innerHTML = `
+                    <div class="topic-info">
+                        ${topic}
+                        <span>Total: ${formatHours(topicTotal)}</span>
+                    </div>
+                    <button class="btn-primary register-topic-btn"><i class="fa-solid fa-plus"></i> Registrar</button>
+                `;
+                item.querySelector('.register-topic-btn').addEventListener('click', () => {
+                    const todayStr = new Date().toISOString().split('T')[0];
+                    openStudyModal(todayStr, { subject: activeSubject, topic: topic, hours: '', id: null });
+                });
+                container.appendChild(item);
+            });
+        }
+
+        function addTopic(subject, newTopic) {
+            const allTopicsData = carregarDados(CHAVE_TOPICOS);
+            if (allTopicsData[subject] && !allTopicsData[subject].topics.includes(newTopic)) {
+                allTopicsData[subject].topics.push(newTopic);
+                salvarDados(CHAVE_TOPICOS, allTopicsData);
+                renderTopicList(); // Re-renderiza a lista de tópicos
+            }
+        }
+        
+        // --- CONFIGURAÇÕES DOS GRÁFICOS ---
+        const createOrUpdateChart = (chartId, config) => { if (chartInstances[chartId]) chartInstances[chartId].destroy(); const ctx = document.getElementById(chartId).getContext('2d'); chartInstances[chartId] = new Chart(ctx, config); };
+        const chartStyles = (isPie = false) => ({ backgroundColor: isPie ? ['#60A5FA', '#34D399', '#FBBF24', '#A78BFA', '#F87171', '#F472B6'] : ['#60A5FA', '#374151'], borderColor: '#1F2937', borderWidth: 4, borderRadius: 8 });
+        const centerTextPlugin = { id: 'centerText', afterDraw: (chart) => { if (!chart.options.plugins.centerText) return; const ctx = chart.ctx; const {text, subtext} = chart.options.plugins.centerText; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const {width, height} = chart.chartArea; ctx.font = 'bold 1.8rem var(--font-family)'; ctx.fillStyle = '#F9FAFB'; ctx.fillText(text || '0%', width / 2, height / 2 - 10); ctx.font = '500 0.9rem var(--font-family)'; ctx.fillStyle = '#9CA3AF'; ctx.fillText(subtext || '', width / 2, height / 2 + 20); ctx.restore(); } };
+        Chart.register(centerTextPlugin, ChartDataLabels);
+        const chartOptions = (text, subtext) => ({ responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false }, tooltip: { enabled: false }, centerText: { text, subtext } } });
+        
+        // CORREÇÃO PONTO 2: Cores da legenda e dos valores mais legíveis
+        const pieChartWithOptions = () => ({
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#F9FAFB', font: { size: 14 } } }, // Legenda branca e maior
+                datalabels: {
+                    formatter: (value, ctx) => { const total = ctx.chart.getDatasetMeta(0).total; return total > 0 ? (value / total * 100).toFixed(0) + '%' : ''; },
+                    color: '#FFFFFF', // Texto do valor sempre branco
+                    font: { weight: 'bold', size: 14 },
+                    textStrokeColor: 'black',
+                    textStrokeWidth: 2,
+                }
+            }
+        });
+
+        function setGoal(goalKey) {
+            const goals = carregarDados(CHAVE_METAS);
+            const currentGoal = goals[goalKey] || 0;
+            let newGoal = prompt(`Defina sua meta MENSAL de horas para ${goalKey === 'global' ? 'Geral' : goalKey.charAt(0).toUpperCase() + goalKey.slice(1)}:`, currentGoal);
+            if (newGoal !== null) {
+                newGoal = parseFloat(newGoal);
+                if (!isNaN(newGoal) && newGoal >= 0) {
+                    goals[goalKey] = newGoal;
+                    salvarDados(CHAVE_METAS, goals);
+                    activeSubject ? renderDashboard() : renderMainDashboard();
+                }
+            }
+        }
+        
+        // --- EVENT LISTENERS ---
+        document.getElementById('back-to-selection-btn').addEventListener('click', mostrarSelecaoDeMateria);
+        document.getElementById('set-global-goal-btn').addEventListener('click', () => setGoal('global'));
+        document.getElementById('set-subject-goal-btn').addEventListener('click', () => setGoal(activeSubject));
+
+        // Listeners para fechar modais
+        document.querySelectorAll('.modal-overlay .close-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                btn.closest('.modal-overlay').classList.add('hidden');
+                activeSubject ? renderDashboard() : renderMainDashboard(); // Sempre atualiza a tela principal
+            });
+        });
+
+        // Listener do formulário de registro
+        document.getElementById('study-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const logEntry = {
+                id: document.getElementById('log-id-input').value,
+                date: document.getElementById('date-input').value,
+                subject: document.getElementById('subject-select').value,
+                topic: document.getElementById('topic-select').value,
+                hours: parseFloat(document.getElementById('hours-input').value)
+            };
+            addOrUpdateLogEntry(logEntry);
+            document.getElementById('study-modal-overlay').classList.add('hidden');
+            activeSubject ? renderDashboard() : renderMainDashboard();
+        });
+
+        // CORREÇÃO PONTO 3: Listener do formulário de adicionar tópico
+        document.getElementById('add-topic-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('new-topic-input');
+            const newTopic = input.value.trim();
+            if (newTopic && activeSubject) {
+                addTopic(activeSubject, newTopic);
+                input.value = ''; // Limpa o campo
+            }
+        });
+
+        inicializarApp();
+    });
+    </script>
+</body>
+</html>
